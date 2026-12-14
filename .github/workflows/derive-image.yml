@@ -1,0 +1,41 @@
+name: Derive image
+# Builds the self-host image of derive-to/derive from a pinned upstream commit.
+# Upstream publishes images only for release tags, and the fix that gives live
+# cursor traffic its own rate limit (derive-to/derive#939) is not in a release yet.
+on:
+  push:
+    branches: [velvet-image]
+    paths: [.github/workflows/derive-image.yml]
+  workflow_dispatch:
+
+env:
+  DERIVE_REF: 48a8c7002d5dd04a4f8ca72cc9a58acc0f4bab98
+  IMAGE: ghcr.io/eunoix/derive
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: derive-to/derive
+          ref: ${{ env.DERIVE_REF }}
+          persist-credentials: false
+
+      - name: Docker login
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push
+        run: |
+          tag="main-${DERIVE_REF::7}"
+          docker build . \
+            --file deploy/Dockerfile \
+            --platform linux/amd64 \
+            --build-arg "VERSION=$tag" \
+            --build-arg "REVISION=$DERIVE_REF" \
+            --tag "$IMAGE:$tag"
+          docker push "$IMAGE:$tag"
+          echo "Pushed $(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$tag")" >> "$GITHUB_STEP_SUMMARY"
