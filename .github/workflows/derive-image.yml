@@ -2,6 +2,8 @@ name: Derive image
 # Builds the self-host image of derive-to/derive from a pinned upstream commit.
 # Upstream publishes images only for release tags, and the fix that gives live
 # cursor traffic its own rate limit (derive-to/derive#939) is not in a release yet.
+# The source label is overridden: GHCR links a new package to the repository it
+# names, and this workflow's token has no access to the upstream repository.
 on:
   push:
     branches: [velvet-image]
@@ -36,6 +38,7 @@ jobs:
             --platform linux/amd64 \
             --build-arg "VERSION=$tag" \
             --build-arg "REVISION=$DERIVE_REF" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --tag "$IMAGE:$tag"
           docker push "$IMAGE:$tag"
           echo "Pushed $(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$tag")" >> "$GITHUB_STEP_SUMMARY"
